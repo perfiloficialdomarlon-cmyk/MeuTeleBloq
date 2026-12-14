@@ -15,11 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,12 +32,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF101418)
-                ) {
-                    TelaPrincipal()
-                }
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF101418)) { TelaPrincipal() }
             }
         }
     }
@@ -50,189 +41,89 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaPrincipal() {
-    val context = LocalContext.current
+    val ctx = LocalContext.current
+    var okContatos by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
+    val roleMgr = remember { ctx.getSystemService(Context.ROLE_SERVICE) as RoleManager }
+    var okRole by remember { mutableStateOf(roleMgr.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) }
+    var ativo by remember { mutableStateOf(AppStorage.isBloqueioAtivo(ctx)) }
+    var repetidas by remember { mutableStateOf(AppStorage.isPermitirRepetidas(ctx)) }
+    var logs by remember { mutableStateOf(AppStorage.obterLogs(ctx)) }
 
-    var temPermissaoContatos by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
-                    PackageManager.PERMISSION_GRANTED
-        )
-    }
-
-    val roleManager = remember { context.getSystemService(Context.ROLE_SERVICE) as RoleManager }
-    var temPapelBloqueador by remember {
-        mutableStateOf(roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING))
-    }
-
-    var bloqueioAtivo by remember { mutableStateOf(AppStorage.isBloqueioAtivo(context)) }
-    var permitirRepetidas by remember { mutableStateOf(AppStorage.isPermitirRepetidas(context)) }
-    var logs by remember { mutableStateOf(AppStorage.obterLogs(context)) }
-
-    val launcherContatos = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { concedido ->
-        temPermissaoContatos = concedido
-    }
-
-    val launcherRole = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        temPapelBloqueador = roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
-    }
-
-    val tudoConfigurado = temPermissaoContatos && temPapelBloqueador
+    val askContatos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { okContatos = it }
+    val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { okRole = roleMgr.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) }
+    val pronto = okContatos && okRole
 
     Scaffold(
         containerColor = Color(0xFF101418),
         topBar = {
             TopAppBar(
                 title = { Text("Meu TeleBloq", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF181E24),
-                    titleContentColor = Color.White
-                ),
-                actions = {
-                    IconButton(onClick = { logs = AppStorage.obterLogs(context) }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Atualizar", tint = Color.White)
-                    }
-                }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF181E24), titleContentColor = Color.White),
+                actions = { IconButton(onClick = { logs = AppStorage.obterLogs(ctx) }) { Icon(Icons.Default.Refresh, null, tint = Color.White) } }
             )
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (!tudoConfigurado) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2511)),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFB74D))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Configuração Necessária",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        if (!temPermissaoContatos) {
-                            Button(
-                                onClick = { launcherContatos.launch(Manifest.permission.READ_CONTACTS) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("1. Permitir Acesso à Agenda")
-                            }
-                        }
-                        if (!temPapelBloqueador) {
-                            Spacer(Modifier.height(6.dp))
-                            Button(
-                                onClick = {
-                                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-                                    launcherRole.launch(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("2. Definir como Bloqueador Padrão")
-                            }
-                        }
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (!pronto) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF4A2511)), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Configuração Necessária", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (!okContatos) Button(onClick = { askContatos.launch(Manifest.permission.READ_CONTACTS) }, modifier = Modifier.fillMaxWidth()) { Text("1. Permitir Acesso à Agenda") }
+                        if (!okRole) Button(onClick = { askRole.launch(roleMgr.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }, modifier = Modifier.fillMaxWidth()) { Text("2. Definir como Bloqueador Padrão") }
                     }
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (bloqueioAtivo && tudoConfigurado) Color(0xFF133A2A) else Color(0xFF1E242B)
-                ),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            Card(colors = CardDefaults.cardColors(containerColor = if (ativo && pronto) Color(0xFF133A2A) else Color(0xFF1E242B)), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(
-                            Icons.Default.Shield,
-                            contentDescription = null,
-                            tint = if (bloqueioAtivo && tudoConfigurado) Color(0xFF4ADE80) else Color.Gray,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        Icon(Icons.Default.Shield, null, tint = if (ativo && pronto) Color(0xFF4ADE80) else Color.Gray, modifier = Modifier.size(34.dp))
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text(
-                                text = if (bloqueioAtivo && tudoConfigurado) "Proteção Ativa" else "Proteção Pausada",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            )
-                            Text(
-                                text = "Só toca quem está na sua agenda",
-                                color = Color.LightGray,
-                                fontSize = 13.sp
-                            )
+                            Text(if (ativo && pronto) "Proteção Ativa" else "Proteção Pausada", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text("Só toca quem está na agenda", color = Color.LightGray, fontSize = 13.sp)
                         }
                     }
-                    Switch(
-                        checked = bloqueioAtivo,
-                        onCheckedChange = {
-                            bloqueioAtivo = it
-                            AppStorage.setBloqueioAtivo(context, it)
-                        }
-                    )
+                    Switch(checked = ativo, onCheckedChange = { ativo = it; AppStorage.setBloqueioAtivo(ctx, it) })
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181E24)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            "Permitir chamadas repetidas",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
-                        Text(
-                            "Se o mesmo número ligar 2x em 3 minutos, a segunda chamada toca (útil para entregas).",
-                            color = Color.Gray,
-                            fontSize = 12.sp
-                        )
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF181E24)), shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Permitir chamadas repetidas", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Libera se ligar 2x em 3 min (entregas)", color = Color.Gray, fontSize = 12.sp)
                     }
-                    Switch(
-                        checked = permitirRepetidas,
-                        onCheckedChange = {
-                            permitirRepetidas = it
-                            AppStorage.setPermitirRepetidas(context, it)
-                        }
-                    )
+                    Switch(checked = repetidas, onCheckedChange = { repetidas = it; AppStorage.setPermitirRepetidas(ctx, it) })
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                  
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Histórico (${logs.size})", color = Color.White, fontWeight = FontWeight.Bold)
+                if (logs.isNotEmpty()) {
+                    TextButton(onClick = { AppStorage.limparLogs(ctx); logs = emptyList() }) { Text("Limpar") }
+                }
+            }
+
+            if (logs.isEmpty()) {
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { Text("Nenhuma chamada bloqueada.", color = Color.Gray) }
+            } else {
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(logs) { item ->
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF181E24), RoundedCornerShape(12.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Block, null, tint = Color(0xFFF87171), modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(item.numero, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(item.motivo, color = Color.Gray, fontSize = 12.sp)
+                                }
+                            }
+                            Text(item.dataHora, color = Color.LightGray, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
